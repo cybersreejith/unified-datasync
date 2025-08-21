@@ -1,4 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")"
-uvicorn app.main:app --host 0.0.0.0 --port 12001 --reload
+if [ -x "../.venv/bin/python" ]; then
+  PY=../.venv/bin/python
+else
+  PY=python3
+fi
+exec "$PY" -m uvicorn app.main:app --host 0.0.0.0 --port 12001 --reload
