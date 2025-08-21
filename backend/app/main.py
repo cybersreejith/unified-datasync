@@ -1,11 +1,14 @@
 import os
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from typing import Literal, List, Dict, Optional
 from .transform.mappings import map_record
 from .agents.migrator import MigratorAgent
 from .agents.sync import DataSyncAgent, SyncEvent
+from .vectorstore.rag import SimpleVectorStore
+from .vectorstore.knowledge import SCHEMA_DOCS
 
 app = FastAPI(title="Unified DataSync API", version="0.1.0")
 
@@ -20,6 +23,7 @@ app.add_middleware(
 # In-memory stores
 JOBS: Dict[str, Dict] = {}
 MOCK_DATA: Dict[str, List[Dict]] = {}
+VECTOR = SimpleVectorStore()
 
 class AgentConfig(BaseModel):
     source: Literal["AUTHE1.0", "AUTHE2.0", "AUTHENG"]
@@ -44,6 +48,12 @@ def startup_event():
     MOCK_DATA["AUTHENG"] = [
         {"userId": "u4", "displayName": "Dave", "emails": ["dave@x.com"], "isDisabled": False},
     ]
+    # seed vector knowledge for RAG helper
+    VECTOR.add(SCHEMA_DOCS)
+
+@app.get("/api/health")
+def health():
+    return {"status": "ok"}
 
 @app.get("/api/systems")
 def get_systems():
@@ -98,3 +108,8 @@ def sync_event(ev: SyncEvent):
 @app.get("/api/jobs")
 def jobs():
     return JOBS
+
+@app.get("/api/rag/search")
+def rag_search(q: str):
+    results = VECTOR.search(q, k=3)
+    return {"query": q, "results": [{"text": t, "score": s} for t, s in results]}
